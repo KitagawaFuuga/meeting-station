@@ -4,7 +4,9 @@ on:
   push:
   pull_request:
 
-# GITHUB_TOKEN は読み取りだけで足りる（Docker Hub・Azure へは Secrets で認証する）
+# GITHUB_TOKEN は読み取りだけで足りる（Docker Hub・Azure へは Secrets で認証する）。
+# 部品（uses:）は書き換えられないようコミットハッシュで固定し、後ろのコメントのバージョンは
+# Dependabot がハッシュと一緒に更新する（fare-map の docs/decisions/0006 と同じ方針）
 permissions:
   contents: read
 
@@ -13,8 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
@@ -28,8 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
@@ -38,9 +40,67 @@ jobs:
       # 地図が白いままになる類の不具合（maplibre のワーカー 404）はここでしか出ない。
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  # 同じ E2E を WebKit（Safari の描画エンジン）でも流す（playwright.config.ts の E2E_WEBKIT）。
+  # merge に必須のチェックにする想定（scripts/automation/repo.config.ts の expectedChecks）。名前を変えるとブランチ保護の設定も直す
+  e2e-webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # apt のミラーが一時的に 404 を返して落ちることがあるので、間を空けて3回まで試す
+      - name: Install Playwright browser
+        run: |
+          for i in 1 2 3; do
+            npx playwright install --with-deps webkit && exit 0
+            echo "::warning::playwright install が失敗（$i 回目）。30 秒後に試し直す"
+            sleep 30
+          done
+          exit 1
+      - run: npx playwright test --project webkit --project mobile-safari
+        env:
+          E2E_WEBKIT: "1"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-webkit-results
+          path: test-results/
+          retention-days: 7
+
+  # 表示速度を PR ごとに測る。CI の計測はぶれるので、基準を外れても警告だけで止めない
+  # （必須のチェックにもしない）。結果はジョブの要約欄の表と、artifact のレポートで見る
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run lighthouse
+        env:
+          RATE_LIMIT_CAPACITY: "1000"
+      - name: Summary
+        # ビルドや計測が途中で落ちたときに、結果が無いことで二重に落ちないようにする
+        if: always() && hashFiles('.lighthouseci/reports/manifest.json') != ''
+        run: npx tsx scripts/analysis/lighthouse-summary.ts >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci/reports/
+          retention-days: 14
