@@ -26,6 +26,7 @@
 - 写したテストの期待は弱めない。リポジトリ名を表す期待は `REPO_CONFIG` に置き換えてよい。テスト用の固定値（`SLUG="fare-map-bot"` など、リポジトリを表さないもの）はそのままでよい
 - 新しい devDependencies は fare-map の `package-lock.json` と同じ版
 - 文書・コメントは日本語。値やキーを文書に書かない
+- 写したコメント・プロンプトが指す fare-map の文書（`docs/decisions/0002`〜`0014`、`docs/superpowers/specs/…`、`docs/ai-incidents.md` の fare-map の日付の行）は meeting-station に無い。`fare-map の docs/decisions/0006` のように、fare-map のものだと分かる書き方に直す（中身は写さない）
 
 ## Review Focus
 
@@ -33,14 +34,14 @@
 2. CI の check 名と `expectedChecks` の食い違い → Dependabot の確認がずっと「未完了」で人に回る。Task 3 Step 1 のテスト
 3. Lighthouse の閾値が meeting-station で最初から落ちる → CI が赤になる。Task 2 Step 2 で実測
 4. Stryker の計測中に路線網を読むテストが混ざる → setup が落ちる。Task 5 Step 2 で全体の dry run
-5. 変数が未設定のまま merge → 書き込みが起きない。Task 6 Step 1 の配線テスト
+5. 書き込みのあるジョブに有効化の条件が付いていない → 準備の前に Issue・PR・ラベルが書かれる。Task 6 Step 1 の配線テスト
 
 ---
 
 ### Task 1: 土台（改名・共通スクリプト・設定・フック）
 
 **Files:**
-- Rename: 路線網（`data/graph.json`、`getGraphStore`）を読む `lib/**/__tests__/*.test.ts` を `*.slow.test.ts` に（候補: `lib/fare/__tests__/{calculator,fare-sources,real-fares,verify-candidate}`、`lib/graph/__tests__/{data-integrity,operator-alias}`、`lib/server/__tests__/{meeting-path-route,meeting-route}`。読んでいないものは改名しない。`no-control-chars` は中身を見て決める）
+- Rename: 路線網（`data/graph.json`、`getGraphStore`）を読む `lib/**/__tests__/*.test.ts` を `*.slow.test.ts` に（候補: `lib/fare/__tests__/{calculator,fare-sources,real-fares,verify-candidate}`、`lib/graph/__tests__/{data-integrity,operator-alias}`、`lib/server/__tests__/{meeting-path-route,meeting-route}`。読んでいないものは改名しない。`lib/__tests__/no-control-chars` はリポジトリ全体を読むので、fare-map と同じく改名する）
 - Create: `scripts/automation/repo.config.ts`、`scripts/automation/__tests__/repo-config.test.ts`
 - Create（写す）: `scripts/automation/` の `secret-scan.ts` `usage-summary.ts` `webfetch-guard.ts` `build-context.ts` `check-diff.ts` `find-pr.ts` `pick-issue.ts` `review-verdict.ts` `file-findings.ts` `patrol-topic.ts` `probity-summary.ts` `ai-pr-stats.ts` `labels.json` `setup-labels.ts` と各テスト（`labels.test.ts` だけは Task 4 で写す。`.claude/automation/` の6ファイルとの一致を見るため）
 - Create（写す）: `scripts/hooks/guard-shell-writes.ts` と `scripts/hooks/__tests__/`、`.github/ISSUE_TEMPLATE/finding.md`、`.github/pull_request_template.md`
@@ -82,10 +83,10 @@
 
 **Files:**
 - Create（写す）: `.github/workflows/auto-patrol.yml` `auto-fix.yml` `auto-fix-round.yml`、`.claude/automation/patrol.md` `fix.md` `review.md` `research.md`、`scripts/automation/__tests__/labels.test.ts`
-- Modify（写したもの）: プロンプトの「fare-map（日本の鉄道の運賃を地図で調べる…）」を meeting-station の名前と説明に。運賃の観点は meeting-station も運賃を出すので残す
+- Modify（写したもの）: プロンプトの「fare-map（日本の鉄道の運賃を地図で調べる…）」を meeting-station の名前と説明に。運賃の観点は meeting-station も運賃を出すので残す。`patrol.md` の docs の観点が読む `docs/DEVELOPMENT.md` は meeting-station に無いので、`README.md`・`docs/` 配下に置き換える
 
 - [ ] Step 1: `__tests__/prompts.test.ts`: `.claude/automation/*.md` に `fare-map` が含まれない → FAIL を見る → 写して直して PASS。`labels.test.ts` も PASS
-- [ ] Step 2: 写し元との差分が名前・説明だけであることを `git diff --no-index` で確かめる
+- [ ] Step 2: 写し元との差分が名前・説明・`docs/DEVELOPMENT.md` の置き換え・fare-map の文書への参照の書き方だけであることを `git diff --no-index` で確かめる
 - [ ] Step 3: コミット `feat(automation): 巡回と自動修正のワークフローを写す`
 
 ### Task 5: ミューテーションと DORA
@@ -107,6 +108,6 @@
 - Modify: `CLAUDE.md`（fare-map の「記録」の節と WebKit の E2E の行を足す）
 
 - [ ] Step 1: workflows.test.ts → PASS。enable の条件を1つ消して FAIL を見てから戻す（バックアップから戻す）
-- [ ] Step 2: 全体で `fare-map` を grep し、残りが写し元の説明・出典・テスト用の固定値だけであることを確かめる
+- [ ] Step 2: 全体で `fare-map` を grep し、残りが写し元の説明・出典・テスト用の固定値だけであることを確かめる。`docs/decisions/0`・`docs/superpowers/specs`・`DEVELOPMENT.md` も grep し、meeting-station に無い文書を指すものが残っていないことを確かめる
 - [ ] Step 3: `npm test` を2回、`typecheck`・`lint`・`format:check`・`npm run e2e`
 - [ ] Step 4: コミット `docs(automation): 準備の手順書と決定 0001 を書く`
