@@ -12,10 +12,7 @@ describe("自動化のプロンプト", () => {
   it("fare-map の名前が残っていない", () => {
     for (const f of files) {
       expect(readFileSync(`${dir}/${f}`, "utf8"), f).not.toContain(
-        "fare-map（",
-      );
-      expect(readFileSync(`${dir}/${f}`, "utf8"), f).not.toMatch(
-        /あなたは fare-map/,
+        "fare-map",
       );
     }
   });
