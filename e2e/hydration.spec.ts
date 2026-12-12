@@ -10,17 +10,20 @@ test("画面が動き出す前に駅名を打っても、消えずに候補が�
 }) => {
   test.setTimeout(60_000);
   await stubTiles(page);
-  // JS の到着を遅らせて、動き出す前に打てる時間を作る
+  // JS の配信を、駅名を打ち終えるまで止めておく。打つのが必ず動き出す前になる
   let delayed = 0;
+  let release!: () => void;
+  const typed = new Promise<void>((r) => (release = r));
   await page.route("**/_next/static/chunks/**", async (route) => {
     delayed++;
-    await new Promise((r) => setTimeout(r, 2_000));
+    await typed;
     await route.continue();
   });
   await page.goto("/", { waitUntil: "commit" });
   const panel = page.locator("aside");
   const input = panel.getByLabel("Aさんの出発駅");
   await input.fill("新宿");
+  release();
 
   await expect(
     panel.locator("ul").getByRole("button", { name: /^新宿/ }).first(),
