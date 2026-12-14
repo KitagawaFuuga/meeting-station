@@ -51,7 +51,6 @@ fare-map から写したままで、まだ直していないもの。
 
 - デプロイのシークレット（`AZURE_CREDENTIALS`・`DOCKERHUB_TOKEN` など）はリポジトリ全体に置いてある（fare-map と同じ）。environment での分離はしていない
 - `check-diff.ts` の保護対象 `stryker.config.` は `stryker.pr.config.mjs` に一致しないので、自動修正が後者を書き換えても止まらない（写し元の穴。fare-map も同じ）
-- `deploy.yml` は Docker ビルドで Actions のキャッシュ（`cache-from: type=gha`）を使っている。fare-map が決定 0011 で避けた経路が、ここでは開いている
 - Lighthouse（CI の `lighthouse` ジョブ）の閾値は fare-map の値のまま。警告だけで落とさないが、手元の計測（performance 52、LCP 3.77s、TBT 2287ms、CLS 0.028）は閾値を下回るので、当面は警告が出る
 
 ## 流れ
@@ -101,7 +100,7 @@ fare-map から写したままで、まだ直していないもの。
 
 残るリスク: 修正の Claude は、AI が書いたテストを Claude のトークンのあるジョブ（main の範囲）で動かす。
 サンドボックスと、フックの元（`scripts/hooks`・`node_modules`・`.claude`・`.git`）を書き換えさせない決まりで抑えているが、
-完全な隔離ではない。fare-map は本番のイメージのビルドで Actions のキャッシュを使わないので、ここから本番には届かない（fare-map の `docs/decisions/0011`。meeting-station の `deploy.yml` は `cache-from: type=gha` で Actions のキャッシュを使っているので、この抑えは当てはまらない。下の「meeting-station で残るリスク」）。
+完全な隔離ではない。本番のイメージのビルド（`deploy.yml`）は Actions のキャッシュを使わないので、ここから本番には届かない（`docs/decisions/0001`。fare-map の `docs/decisions/0011` と同じ）。
 
 - Claude に渡すのは、所有者と App が書いた Issue・コメントだけ。見えない文字と HTML は除いてから渡す（`build-context.ts`）
 - AI の差分が仕組みのファイル（自動化・検証の設定・`CLAUDE.md`・`AGENTS.md`）に触れたとき、2進のファイル（画像など。行数で測れず、レビューの AI も読めない）を変えたときは push しない（`check-diff.ts`）

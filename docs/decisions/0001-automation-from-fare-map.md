@@ -2,7 +2,7 @@
 
 - 日付: 2026-12-12
 - 状態: 採用
-- 決めた人: 範囲と準備の進め方はユーザー。写す方式・config に集める形・テストの改名・deploy.yml の SHA 固定・Lighthouse の閾値・`hooks/**` の追加は AI
+- 決めた人: 範囲と準備の進め方・デプロイのキャッシュをやめることはユーザー。写す方式・config に集める形・テストの改名・deploy.yml の SHA 固定・Lighthouse の閾値・`hooks/**` の追加は AI
 
 ## 背景
 
@@ -27,10 +27,13 @@ meeting-station には CI とデプロイしか無く、同じ手間を手でか
 - Lighthouse の閾値は fare-map の値のまま。警告だけで落とさない。手元の計測（performance 52、LCP 3.77s、TBT 2287ms、CLS 0.028）では警告が出る（AI）
 - `probity.config.ts` に `hooks/**` を足し、TDD のフックと `guard-shell-writes` が同じ範囲を守るようにする。fare-map も同じ（AI）
 - デプロイのシークレットはリポジトリ全体に置いたままにする。fare-map と同じ（AI）
+- `deploy.yml` の Docker ビルドで Actions のキャッシュ（`type=gha`）を使うのをやめる。毎晩の自動修正は main の範囲で動くので、
+  AI が書いたコードが main の範囲のキャッシュを汚し、それが本番のイメージに入りうるため。デプロイのビルドは数分遅くなる。
+  選択肢は「この PR でやめる」「残して、自動修正を有効にする前に外すと手順書に書く」で、外し忘れの穴が残らない前者にした（fare-map の決定 0011 と同じ。ユーザー）
 
 ## 結果
 
 meeting-station でも、有効化の変数を立てれば Dependabot の確認・巡回・自動修正が動く。立てるまでは書き込みを伴うものは何もしない。
 引き受けた欠点は `docs/automation.md` の「meeting-station で残るリスク」に書いた: デプロイのシークレットがリポジトリ全体にあること、
-`check-diff` の `stryker.config.` が `stryker.pr.config.mjs` を守れていないこと、Docker ビルドが Actions のキャッシュを使っていること、
+`check-diff` の `stryker.config.` が `stryker.pr.config.mjs` を守れていないこと、
 Lighthouse の performance が閾値を下回っていること。
