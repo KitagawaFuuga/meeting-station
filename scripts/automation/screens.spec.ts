@@ -1,4 +1,4 @@
-// 自動修正の PR に付ける、変更前と変更後のスクリーンショット（fare-map の docs/automation.md）。
+// 自動修正の PR に付ける、変更前と変更後のスクリーンショット（docs/automation.md）。
 // 合否は見ない。撮るだけで、保存先は SCREENS_DIR。e2e/ に置くと CI とデプロイ前の E2E でも毎回走るので、ここに置く。
 import { test, type Page } from "@playwright/test";
 

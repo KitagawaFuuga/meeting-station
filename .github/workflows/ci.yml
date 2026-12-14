@@ -79,7 +79,7 @@ jobs:
           retention-days: 7
 
   # 表示速度を PR ごとに測る。CI の計測はぶれるので、基準を外れても警告だけで止めない
-  # （必須のチェックにもしない）。結果はジョブの要約欄の表と、artifact のレポートで見る
+  # （基準を外れてもジョブは通るので、必須チェックに入れても merge を止めない。expectedChecks に入っている）。結果はジョブの要約欄の表と、artifact のレポートで見る
   lighthouse:
     runs-on: ubuntu-latest
     timeout-minutes: 15

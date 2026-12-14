@@ -1,6 +1,6 @@
 name: Auto screens
 
-# 自動修正の PR（auto/issue-<n>）と Dependabot の PR で、画面の変更前（main）と変更後のスクリーンショットを撮り、成果物に置く（fare-map の docs/automation.md）。
+# 自動修正の PR（auto/issue-<n>）と Dependabot の PR で、画面の変更前（main）と変更後のスクリーンショットを撮り、成果物に置く（docs/automation.md）。
 # AI が書いたコードを動かすのは、PR の範囲（キャッシュも PR の範囲）でシークレットの無いここだけにする（fare-map の docs/decisions/0011）。
 # 合否は見ない。merge の必須チェックにもしない。
 on:
