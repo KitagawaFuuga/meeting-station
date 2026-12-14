@@ -18,7 +18,7 @@ fare-map の自動化を写したもの。決定の経緯は [0001](decisions/00
    gh secret set CLAUDE_CODE_OAUTH_TOKEN -R KitagawaFuuga/meeting-station
    ```
    `CLAUDE_CODE_OAUTH_TOKEN` は手元で `claude setup-token` を実行して出たもの（1年で切れる。登録した日を控えておく）。
-3. 変数を登録する。値は秘密ではない。
+3. 変数を登録する。値は秘密ではない。値はコマンドを打つと入力欄で聞かれる（`AUTOMATION_APP_SLUG` は App の URL の末尾の名前）。
    ```
    gh variable set AUTOMATION_APP_SLUG -R KitagawaFuuga/meeting-station
    gh variable set AUTOMATION_MODEL -R KitagawaFuuga/meeting-station

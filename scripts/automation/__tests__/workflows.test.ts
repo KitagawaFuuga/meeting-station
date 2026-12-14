@@ -27,7 +27,7 @@ describe("書き込みのあるワークフローは有効化の変数で止め�
     (file, job, variable) => {
       const block = jobBlock(read(file), job);
       expect(block).toMatch(
-        new RegExp(`^ {4}if: .*vars\.${variable} == 'true'`, "m"),
+        new RegExp(`^ {4}if: .*vars\\.${variable} == 'true'`, "m"),
       );
     },
   );
