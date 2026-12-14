@@ -2,7 +2,7 @@
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-// docs: DEVELOPMENT.md・README・コメントと実装のずれ、tests: テストの無い分岐・ミューテーションの生き残り
+// docs: README・docs/ 配下・コメントと実装のずれ、tests: テストの無い分岐・ミューテーションの生き残り
 export type Topic =
   | "performance"
   | "design"
