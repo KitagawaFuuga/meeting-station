@@ -2,6 +2,25 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 3100;
 
+// WebKit（Safari の描画エンジン）でも流す。iPhone の利用者が多いので Chromium だけでは足りない
+// （WebKit で流して、動き出す前に打った駅名が消える不具合を見つけた。fare-map の PR #45）。
+// ブラウザを入れる手間と時間が増えるので、E2E_WEBKIT を付けたとき（CI の e2e-webkit ジョブ）だけ足す。
+// e2e-webkit は CI のジョブ。通常の npm run e2e は Chromium だけで走る
+const webkitProjects = process.env.E2E_WEBKIT
+  ? [
+      {
+        name: "webkit",
+        use: { ...devices["Desktop Safari"] },
+        testIgnore: "**/mobile.spec.ts",
+      },
+      {
+        name: "mobile-safari",
+        use: { ...devices["iPhone 15"] },
+        testMatch: ["**/mobile.spec.ts", "**/a11y.spec.ts"],
+      },
+    ]
+  : [];
+
 // E2E は本番ビルドに対して走らせる。maplibre のワーカー解決は dev と本番で
 // 挙動が違い（Turbopack のチャンク URL が変わる）、検出したいのは本番側の
 // 404 なので、dev サーバーでは意味がない。
@@ -27,8 +46,9 @@ export default defineConfig({
     {
       name: "mobile-chrome",
       use: { ...devices["Pixel 7"] },
-      testMatch: "**/mobile.spec.ts",
+      testMatch: ["**/mobile.spec.ts", "**/a11y.spec.ts"],
     },
+    ...webkitProjects,
   ],
   webServer: {
     command: `npm run build && npx next start -p ${PORT}`,
