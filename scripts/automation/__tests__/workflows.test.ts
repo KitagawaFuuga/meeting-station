@@ -100,7 +100,14 @@ describe("auto-fix-round は再利用ワークフローとしてだけ動く", (
 });
 
 describe("どのワークフローも pull_request_target を使わない", () => {
-  it.each(readdirSync(dir).filter((f) => /\.ya?ml$/.test(f)))("%s", (file) => {
+  const workflowFiles = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
+
+  // it.each は0件だと何も検査せず通るので、ワークフローが見つかることを別に確かめる
+  it("ワークフローが1つ以上見つかる", () => {
+    expect(workflowFiles.length).toBeGreaterThan(0);
+  });
+
+  it.each(workflowFiles)("%s", (file) => {
     const code = read(file)
       .split("\n")
       .filter((l) => !l.trimStart().startsWith("#"))
@@ -149,9 +156,8 @@ describe("tdd-evidence.yml", () => {
     const jobs = topLevelBlock(code, "jobs");
     expect(jobs).toMatch(/^ {2}tdd-evidence:$/m);
     const jobIf = /^ {4}if: (.*)$/m.exec(jobs)?.[1] ?? "";
-    expect(jobIf).toContain("startsWith(github.head_ref, 'auto/')");
-    expect(jobIf).toContain(
-      "github.event.pull_request.head.repo.full_name == github.repository",
+    expect(jobIf).toBe(
+      "startsWith(github.head_ref, 'auto/') && github.event.pull_request.head.repo.full_name == github.repository",
     );
     expect(jobs).not.toMatch(/^ {4}name:/m);
     expect(jobs).toMatch(/^ {4}runs-on: ubuntu-latest$/m);
@@ -180,10 +186,33 @@ describe("tdd-evidence.yml", () => {
     expect(shell).not.toContain(
       "node --no-warnings scripts/automation/tdd-evidence.ts",
     );
+    // node で動かすスクリプトは、引用符の有無にかかわらず、写した版（plan と run の2回）だけ
+    const nodeLines = shell
+      .split("\n")
+      .filter(
+        (line) => /^\s*node\b/.test(line) && line.includes("tdd-evidence"),
+      );
+    expect(nodeLines).toHaveLength(2);
+    for (const line of nodeLines) {
+      expect(line).toContain('"$RUNNER_TEMP/tdd-evidence.ts"');
+    }
+    // PR 側のスクリプトのパスは、base の版を取り出す git show の行にしか現れない
+    const prSideLines = shell
+      .split("\n")
+      .filter((line) => line.includes("scripts/automation/tdd-evidence"));
+    expect(prSideLines).toHaveLength(2);
+    for (const line of prSideLines) {
+      expect(line.trimStart()).toMatch(/^git show "\$\{BASE:\?\}:/);
+    }
   });
 
   it("merge-base が求まらないときは、echo の中で握りつぶさず空の BASE を拒む", () => {
     const step = steps[indexOfStep("git merge-base")] ?? "";
+    // base の出どころは PR の base.sha（head.sha だと BASE が HEAD になり、PR 側を写して skip で緑になる）
+    expect(step).toContain(
+      "BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+    );
+    expect(step).toContain('git merge-base "$BASE_SHA" HEAD');
     expect(step).not.toMatch(/echo[^\n]*\$\(git merge-base/);
     expect(step).toMatch(/^\s*base=\$\(git merge-base /m);
     expect(step).toContain('test -n "$base"');
@@ -196,6 +225,17 @@ describe("tdd-evidence.yml", () => {
     expect(setupNode).toBeGreaterThanOrEqual(0);
     expect(plan).toBeGreaterThanOrEqual(0);
     expect(setupNode).toBeLessThan(plan);
+  });
+
+  it("base の版のスクリプトの取り出しと plan は、PR のコードが動く npm ci より前にある", () => {
+    const install = indexOfStep("npm ci");
+    const copy = indexOfStep('git show "${BASE:?}');
+    const plan = indexOfStep("id: plan");
+    expect(copy).toBeGreaterThanOrEqual(0);
+    expect(plan).toBeGreaterThanOrEqual(0);
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(copy).toBeLessThan(install);
+    expect(plan).toBeLessThan(install);
   });
 
   it("npm ci と chromium のインストールは plan の結果で絞り、最後に run を動かす", () => {
@@ -278,6 +318,20 @@ describe("自動修正の流れ", () => {
     const block = finalize();
     expect(block).toMatch(/^ {4}timeout-minutes: 110$/m);
     expect(block).toContain('select(.name=="tdd-evidence")');
+  });
+
+  it("finalize の jq は、tdd-evidence が無ければ空、pending があれば pending、無ければ最後に終わった実行の bucket を返す", () => {
+    const block = finalize();
+    expect(block).toContain(
+      `--jq '[.[] | select(.name=="tdd-evidence")] | if length == 0 then "" elif any(.bucket == "pending") then "pending" else (sort_by(.completedAt) | last | .bucket) end'`,
+    );
+  });
+
+  it("finalize は、必須チェックを --watch で最大 3000 秒待ち、通ったときだけ tdd-evidence を見る", () => {
+    const block = finalize();
+    expect(block).toContain(
+      'if timeout 3000 gh pr checks "$pr" --required --watch --fail-fast; then',
+    );
   });
 
   it("finalize は pending が1件でもあれば待ち、無ければ最後に終わった実行の結果を見る", () => {
