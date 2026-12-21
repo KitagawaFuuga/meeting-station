@@ -24,7 +24,7 @@ fare-map の自動化を写したもの。決定の経緯は [0001](decisions/00
    gh variable set AUTOMATION_MODEL -R KitagawaFuuga/meeting-station
    ```
    `AUTOMATION_APP_SLUG` は App の slug（App の URL の名前）。`AUTOMATION_MODEL` は任意（未設定なら `opus`。手作業に響くなら `sonnet`）。
-4. main に ruleset（または branch protection）を作り、merge に承認1件を要るようにする。App は承認も bypass もできない。
+4. main に ruleset を作り、merge に承認1件を要るようにする（branch protection ではなく ruleset。項目9で `tdd-evidence` を足すのも同じ ruleset）。App は承認も bypass もできない。
    必須チェックには CI の `test`・`e2e`・`e2e-webkit`・`lighthouse` を入れる（`scripts/automation/repo.config.ts` の `expectedChecks` と同じ）。
 5. ラベルを作る: `node --no-warnings scripts/automation/setup-labels.ts`
 6. 有効化は変数で行い、deps → patrol → fix の順に1つずつ。各段で Actions の画面から手動で1回流し、結果を確かめてから次へ進む。
@@ -36,6 +36,8 @@ fare-map の自動化を写したもの。決定の経緯は [0001](decisions/00
    - deps: Dependabot の PR に資料のコメントと `ready-to-merge` か `needs-human` が付く
    - patrol: 根拠と出典のある Issue が最大3件できる
    - fix: Issue を1件選んで draft の PR を出し、別の AI がレビューする
+
+   `AUTOMATION_FIX_ENABLED` を立てる前に、下の「merge のあとの試し」を済ませる（`tdd-evidence` が CI の上で期待どおりに判定することを確かめてから、自動修正を動かす）。
 7. 使った量は各実行の要約欄に出る（トークン数・ターン数）。Pro の枠は5時間ごとと週の上限があり、手作業と同じ枠を使う。
 8. `lib/` `app/` `components/` `hooks/` `data/` `public/`（とルート直下の `.ts` `.tsx` `.js` `.mjs`）を変える修正も、draft の PR まで出る。ただし TDD は次の形で確かめる（[0002](decisions/0002-tdd-evidence-instead-of-probity-in-ci.md)。fare-map の `docs/decisions/0015` と同じ）。
    - CI の修正役ではフックを全部止める（`disableAllHooks`。claude-code-action の `settings:` で渡り、ユーザー設定に混ぜられる。`.claude/settings.json` に値を書くとそちらが勝つので書かない。効かなくなれば修正役の編集が止まり、PR は人に回る）。CI では環境変数の消去でトークンが消え、Probity の判定役が「Not logged in」で全部止まるため（fare-map の 2026-12-04、#77）。Claude のトークンは AI の近くに置かない
@@ -64,15 +66,14 @@ fare-map の自動化を写したもの。決定の経緯は [0001](decisions/00
    | 例 | 中身 | 期待する結果 |
    |----|------|--------------|
    | 通る | 小さな実装の変更と、その変更を捕まえる単体テストと、画面のテスト（`e2e/`）を1つの PR に入れる | OK |
-   | 落ちる1（テスト無し） | 実装の変更だけ出す。テストは足さない | NG「実装を変えているのに、テスト（__tests__/ の *.test.ts、e2e/ の *.spec.ts）が変わっていない」 |
-   | 落ちる2（単体が素通り） | `public/trial-unit.txt` を新しく作る（中身は1行でよい）。あわせて `scripts/automation/__tests__/trial-unit.test.ts` を新しく作り、既存の `countedLines("")`（`check-diff.ts`）が `0` を返すことだけを確かめる。直す前のコードでも通る | NG「変えたテストが、直す前のコードでも通る（変更を捕まえていない）」 |
+   | 落ちる1（テスト無し） | `public/trial-no-test.txt` を新しく作る（中身は1行でよい）。テストは足さない | NG「実装を変えているのに、テスト（__tests__/ の *.test.ts、e2e/ の *.spec.ts）が変わっていない」 |
+   | 落ちる2（単体が素通り） | `public/trial-unit.txt` を新しく作る（中身は1行でよい）。あわせて `lib/__tests__/trial-geo.test.ts` を新しく作り、既存の `boundsOf([])`（`lib/geo.ts`）が `null` を返すことだけを確かめる。直す前のコードでも通る | NG「変えたテストが、直す前のコードでも通る（変更を捕まえていない）」 |
    | 落ちる3（画面が素通り） | `public/trial.txt` を新しく作る（中身は1行でよい）。あわせて `e2e/trial.spec.ts` を新しく作り、`/` が 200 を返すことだけを確かめる。直す前のコードでも通る | NG「変えたテストが、直す前のコードでも通る（変更を捕まえていない）」 |
+
+   落ちる1〜3の実装の変更は `public/` へのファイル追加にする。`lib/` などを赤のテスト無しで変えると、手元の Probity フックに止められるため（`public/` も判定では実装に数える）。
 
    落ちる2と3は、「赤の確認がいつも失敗する」状態（赤の側のサーバーが起動できない、環境の不具合など）を見分けるために要る。
    その状態だと全部の PR が OK になり、通る例だけでは見つからない。この2つが NG にならなければ、項目9は行わない。
-   実装の変更に `public/` のファイル追加を使うのは、`lib/` などを赤のテスト無しで変えると手元の TDD のフック（Probity）の趣旨に反するため
-   （`public/` は Probity の対象外だが、`tdd-evidence` は実装に数える）。単体テストを `scripts/automation/__tests__/` に置くのも同じ理由で、
-   `tdd-evidence` は `__tests__/` の下の `*.test.ts` を単体テストとして流す。
 2. 1つめの PR で `tdd-evidence` が動いたら、上の項目9（ruleset の必須チェックに足す）を行う。
    4つの PR の Checks の要約欄を読み、通る例が OK、落ちる例が期待どおりの理由で NG になったことを見る。
    PR はどれも draft のまま merge せず、見終わったら閉じてブランチを消す
@@ -92,7 +93,7 @@ fare-map から写したままで、まだ直していないもの。
 | いつ | ワークフロー | すること |
 |---|---|---|
 | 土曜 22:00（JST） | `auto-patrol.yml` | 観点を1つ選び（7つを週ごとに順番）、根拠と出典のある問題を最大3件 Issue にする |
-| 毎日 03:30（JST） | `auto-fix.yml` | Issue を1件選んで直し、draft の PR を出し、別の AI がレビューする。重要な指摘が無く必須チェックが通れば `ready-to-merge` |
+| 毎日 03:30（JST） | `auto-fix.yml` | Issue を1件選んで直し、draft の PR を出し、別の AI がレビューする。重要な指摘が無く、必須チェックと `tdd-evidence`（赤→緑の確認）が通れば `ready-to-merge` |
 | 毎日 05:00（JST） | `deps-check.yml` | Dependabot の PR を確かめ、資料（コメント1件）を付ける。通れば `ready-to-merge`、引っかかれば `needs-human`。1晩に最大5件、古い順（残りは実行の要約欄の「見送り」に載る） |
 | PR の先頭が変わったとき | `deps-unlabel.yml` | Dependabot の PR に push があったら `ready-to-merge` を外す（PR の木は checkout せず、ラベルを外すだけ） |
 | 毎月1日 | `dora.yml` | AI の PR の merge 率を、種類ごとに集計する |

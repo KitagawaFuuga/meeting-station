@@ -2,7 +2,7 @@
 
 - 日付: 2026-12-21
 - 状態: 採用
-- 決めた人: 方式は所有者（fare-map で AI が4案を並べ、所有者が案Aを選んだ）。meeting-station に写すことと、写し先を「自動化の PR #7（`feat/automation`）に足す」にしたことも所有者。細部は AI（下の「AI の判断」）
+- 決めた人: 方式は所有者（fare-map の 0015 で AI が4案を並べ、所有者がその案Aを選んだ。下の「選択肢」の案A〜C は meeting-station での写し方の選択肢で別物）。meeting-station に写すことと、写し先を「自動化の PR #7（`feat/automation`）に足す」にしたことも所有者。細部は AI（下の「AI の判断」）
 
 ## 背景
 
@@ -48,5 +48,5 @@ fare-map の 0012（Probity にトークンを渡さない）に当たる記録�
 - `workflows.test.ts` は、meeting-station に既にあった検査（有効化の変数・`auto-fix-round` の呼ばれ方・`pull_request_target`）を残し、fare-map の `tdd-evidence`・自動修正の流れの検査を足した
 - `docs/DEVELOPMENT.md` は meeting-station に無いので、その更新は写していない
 - `auto-patrol.yml` の `probity --version` の確認（手元のフックが入っていることの確認）は、fare-map も残しているので残した
-- 試し（`docs/automation.md`）の「落ちる2」は、fare-map の手順書では `lib/` にコメントを足すとしているが、赤のテスト無しで `lib/` を変えるのは手元の TDD のフックの趣旨に反するので、
-  `public/` にファイルを足す形にした（fare-map の試しもそうした）。単体テストは Probity の対象外の `scripts/automation/__tests__/` に置く
+- 試し（`docs/automation.md`）の「落ちる1・2」は、実装の変更を `lib/` へのコメント追加ではなく `public/` へのファイル追加にした。赤のテスト無しで `lib/` を変えると手元の Probity フックに止められるため。
+  落ちる2の単体テストは `lib/__tests__/trial-geo.test.ts`（新規ファイル）で、fare-map の試しの手順に合わせた
