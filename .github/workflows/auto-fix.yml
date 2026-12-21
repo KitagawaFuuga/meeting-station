@@ -218,7 +218,7 @@ jobs:
                 sleep 60
               done
               if timeout 3000 gh pr checks "$pr" --required --watch --fail-fast; then
-                # tdd-evidence（赤→緑の確認）は必須チェックに入っていないので、名前で待つ。
+                # tdd-evidence（赤→緑の確認）は、ruleset の必須チェックに入っていても入っていなくても確かめるよう、名前で待つ。
                 # 同じ commit に cancel の実行が残ることがあるので、pending があれば待ち、無ければ最後に終わった実行を見る
                 evidence=""
                 for i in $(seq 1 45); do
