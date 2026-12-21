@@ -1,7 +1,7 @@
 # 開発の自動化
 
 問題を見つけてから PR のレビューが終わるまでを AI が進め、merge だけを人が押す仕組み。
-fare-map の自動化を写したもの。決定の経緯は [0001](decisions/0001-automation-from-fare-map.md)。写し元の設計は fare-map の `docs/superpowers/specs/2026-11-29-dev-automation-design.md`、決定は fare-map の `docs/decisions/0009`・`0010`。
+fare-map の自動化を写したもの。決定の経緯は [0001](decisions/0001-automation-from-fare-map.md)、自動修正の TDD の確かめ方は [0002](decisions/0002-tdd-evidence-instead-of-probity-in-ci.md)。写し元の設計は fare-map の `docs/superpowers/specs/2026-11-29-dev-automation-design.md`、決定は fare-map の `docs/decisions/0009`・`0010`。
 
 ## ユーザーがやる準備（最初に1回）
 
@@ -37,13 +37,47 @@ fare-map の自動化を写したもの。決定の経緯は [0001](decisions/00
    - patrol: 根拠と出典のある Issue が最大3件できる
    - fix: Issue を1件選んで draft の PR を出し、別の AI がレビューする
 7. 使った量は各実行の要約欄に出る（トークン数・ターン数）。Pro の枠は5時間ごとと週の上限があり、手作業と同じ枠を使う。
-8. `lib/` `app/` `components/` `hooks/` を変える修正はすべて人に回る。Probity のフックは CI でも呼ばれるが、環境変数の消去でトークンが消え、
-   判定役が「Not logged in」で全部止まる（fare-map の 2026-12-04、#77）。トークンは渡さないと決めた（fare-map の `docs/decisions/0012`）ので、
-   `AUTOMATION_PROBITY_VERIFIED` は false のままにする。
-   修正の実行の要約欄に「Probity: 呼ばれた N 回・止めた M 回」が出る。止めた行には理由の出どころが付く。
-9. schedule の実行者が人でないと claude-code-action が止まる。Dependabot がワークフローを更新した後の定期実行が通るかを、最初の更新のあとで確かめる。
-10. Project（かんばん）の用意は任意。使うなら `gh auth refresh -s project` のあと Project を作り、組み込みの自動化で
+8. `lib/` `app/` `components/` `hooks/` `data/` `public/`（とルート直下の `.ts` `.tsx` `.js` `.mjs`）を変える修正も、draft の PR まで出る。ただし TDD は次の形で確かめる（[0002](decisions/0002-tdd-evidence-instead-of-probity-in-ci.md)。fare-map の `docs/decisions/0015` と同じ）。
+   - CI の修正役ではフックを全部止める（`disableAllHooks`。claude-code-action の `settings:` で渡り、ユーザー設定に混ぜられる。`.claude/settings.json` に値を書くとそちらが勝つので書かない。効かなくなれば修正役の編集が止まり、PR は人に回る）。CI では環境変数の消去でトークンが消え、Probity の判定役が「Not logged in」で全部止まるため（fare-map の 2026-12-04、#77）。Claude のトークンは AI の近くに置かない
+   - 代わりに PR の CI の `tdd-evidence`（`auto/` ブランチの PR だけ）が、足したテストを「直す前のコードで流して落ちる」「直した後のコードで流して通る」と確かめる。要約欄に判定と理由が出る
+   - `auto-fix.yml` の finalize は `tdd-evidence` を最大45分待ち、`pass` のときだけ PR を ready にする。それ以外（失敗・待ちきれない・skip）は人に回る
+   - 実装を変えたのにテストが無い、テストが直す前でも通る、直す前のコードがビルドできない、のどれも落ちる。理由は要約欄に書いてある
+   - 手元の開発の Probity はこれまでどおり動く
+9. ruleset の必須チェックに `tdd-evidence` を足す（手作業）。
+   **この PR を merge したあと、下の「merge のあとの試し」の1つめの `auto/trial` の PR で `tdd-evidence` が1回動いてから**行う（「Add checks」には、最近動いたチェックの名前しか出ないことが多いため）。
+   それまでも、finalize が `tdd-evidence` を名前で待つので、守りが空くわけではない。
+   ただし登録するまでは、ready-to-merge のラベルが付いたあとに commit を push されても、ラベルは付いたままになる。merge の前に、PR の Checks で最新の commit の結果を見ること。この項目を行えばこの穴は閉じる。
+   GitHub の Settings → Rules → Rulesets → 項目4で作った ruleset → Require status checks to pass → Add checks で `tdd-evidence` を選んで保存する。
+   人の PR や Dependabot の PR では skip されるので、止まらない。入ったかは次で確かめる（ruleset の ID は `gh api repos/KitagawaFuuga/meeting-station/rulesets --jq '.[] | {id, name}'` で見る）:
+   `gh api repos/KitagawaFuuga/meeting-station/rulesets/<ID> --jq '.rules[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context'`（`tdd-evidence` が並べば有効）
+10. schedule の実行者が人でないと claude-code-action が止まる。Dependabot がワークフローを更新した後の定期実行が通るかを、最初の更新のあとで確かめる。
+11. Project（かんばん）の用意は任意。使うなら `gh auth refresh -s project` のあと Project を作り、組み込みの自動化で
     「自動追加: `is:issue label:source:ai,source:human`」「Item closed・Pull request merged → 完了」を有効にする。
+
+## merge のあとの試し
+
+`tdd-evidence` は、ワークフローが main に入ってからでないと CI の上で確かめられない。merge のあとに次を1回やる。
+
+1. ブランチ `auto/trial-<日付>-<名前>` で draft の PR を4つ出す（ブランチ名は `auto/` で始め、fork ではなくこのリポジトリに push する。そうでないと `tdd-evidence` が動かない）。
+   作るのは所有者か、所有者の OK を得た Claude。`tdd-evidence` の結果は PR の Checks の要約欄で読む。
+
+   | 例 | 中身 | 期待する結果 |
+   |----|------|--------------|
+   | 通る | 小さな実装の変更と、その変更を捕まえる単体テストと、画面のテスト（`e2e/`）を1つの PR に入れる | OK |
+   | 落ちる1（テスト無し） | 実装の変更だけ出す。テストは足さない | NG「実装を変えているのに、テスト（__tests__/ の *.test.ts、e2e/ の *.spec.ts）が変わっていない」 |
+   | 落ちる2（単体が素通り） | `public/trial-unit.txt` を新しく作る（中身は1行でよい）。あわせて `scripts/automation/__tests__/trial-unit.test.ts` を新しく作り、既存の `countedLines("")`（`check-diff.ts`）が `0` を返すことだけを確かめる。直す前のコードでも通る | NG「変えたテストが、直す前のコードでも通る（変更を捕まえていない）」 |
+   | 落ちる3（画面が素通り） | `public/trial.txt` を新しく作る（中身は1行でよい）。あわせて `e2e/trial.spec.ts` を新しく作り、`/` が 200 を返すことだけを確かめる。直す前のコードでも通る | NG「変えたテストが、直す前のコードでも通る（変更を捕まえていない）」 |
+
+   落ちる2と3は、「赤の確認がいつも失敗する」状態（赤の側のサーバーが起動できない、環境の不具合など）を見分けるために要る。
+   その状態だと全部の PR が OK になり、通る例だけでは見つからない。この2つが NG にならなければ、項目9は行わない。
+   実装の変更に `public/` のファイル追加を使うのは、`lib/` などを赤のテスト無しで変えると手元の TDD のフック（Probity）の趣旨に反するため
+   （`public/` は Probity の対象外だが、`tdd-evidence` は実装に数える）。単体テストを `scripts/automation/__tests__/` に置くのも同じ理由で、
+   `tdd-evidence` は `__tests__/` の下の `*.test.ts` を単体テストとして流す。
+2. 1つめの PR で `tdd-evidence` が動いたら、上の項目9（ruleset の必須チェックに足す）を行う。
+   4つの PR の Checks の要約欄を読み、通る例が OK、落ちる例が期待どおりの理由で NG になったことを見る。
+   PR はどれも draft のまま merge せず、見終わったら閉じてブランチを消す
+3. 次の自動修正が実際に動いたとき、fix ジョブのログで、`lib/` などへの編集が「Not logged in」で止められていないことを確かめる
+   （CI の修正役で `disableAllHooks` を使うのはこれが初めて）
 
 ## meeting-station で残るリスク
 
@@ -90,8 +124,9 @@ fare-map から写したままで、まだ直していないもの。
 | 役 | 動かすもの | 持つ権限 |
 |---|---|---|
 | 巡回・レビューの Claude | 読むだけ（書き込みの道具も Bash も無い。巡回は `npm run lint`・`typecheck` だけ） | 読み取りだけの `github.token`、Claude のトークン |
-| 修正の Claude | 直すまで（commit はワークフローが行う）。テストはサンドボックス（bubblewrap と環境変数の消去）の中で動かす | 読み取りだけの `github.token`、Claude のトークン |
+| 修正の Claude | 直すまで（commit はワークフローが行う）。テストはサンドボックス（bubblewrap と環境変数の消去）の中で動かす。フックは全部止めて動かす（`disableAllHooks`。TDD は PR の CI があとで確かめる） | 読み取りだけの `github.token`、Claude のトークン |
 | PR の CI（`ci.yml`）・`auto-screens.yml` | AI が書いたコードのテスト（必須チェック）と、変更前後のスクリーンショット | シークレットなし。キャッシュも PR の範囲 |
+| 赤→緑の確認（`tdd-evidence.yml`、`auto/` ブランチの PR だけ） | 変えたテストを、直す前のコードと直した後のコードで流す。スクリプト（`tdd-evidence.ts` と判定部分の `tdd-evidence-judge.ts` の2本）は base の版を、PR のコードが動く前に写して使う | `contents: read` だけ。シークレット無し。キャッシュも PR の範囲 |
 | publish・起票 | main のスクリプトだけ（`scripts/automation/`）。ブランチのコードは動かさない | GitHub App のトークン（実行ごとに1時間で切れる） |
 | pick・finalize | ラベルとコメントと、draft を外すことだけ | `github.token`（issues・pull-requests の書き込み）。draft を外す操作だけは `github.token` では権限エラーになるので、App のトークン（contents・pull-requests の書き込み。`gh pr ready` にだけ使う）で行う |
 | Dependabot の夜の確認（`deps-check.yml`） | main のスクリプトだけ。判定・資料のコメント・`ready-to-merge`/`needs-human`・CI が落ちたときの Issue。Claude は読むだけで2〜3文を書く | `github.token`（読み取りだけ）、Claude のトークン、App のトークン（pull-requests・issues の書き込み。Claude の手順のあとに作る） |
@@ -99,7 +134,7 @@ fare-map から写したままで、まだ直していないもの。
 | 人 | merge | 管理者の bypass |
 
 残るリスク: 修正の Claude は、AI が書いたテストを Claude のトークンのあるジョブ（main の範囲）で動かす。
-サンドボックスと、フックの元（`scripts/hooks`・`node_modules`・`.claude`・`.git`）を書き換えさせない決まりで抑えているが、
+サンドボックスと、フックの元（`scripts/hooks`・`node_modules`・`.claude`・`.git`。CI の修正役ではフックを止めているが、念のため）を書き換えさせない決まりで抑えているが、
 完全な隔離ではない。本番のイメージのビルド（`deploy.yml`）は Actions のキャッシュを使わないので、ここから本番には届かない（`docs/decisions/0001`。fare-map の `docs/decisions/0011` と同じ）。
 
 - Claude に渡すのは、所有者と App が書いた Issue・コメントだけ。見えない文字と HTML は除いてから渡す（`build-context.ts`）
@@ -109,7 +144,7 @@ fare-map から写したままで、まだ直していないもの。
   Read の deny はサンドボックスの中の git にも効くので、修正役は git を使わず、commit はワークフローが行う（メッセージは修正役が `.automation-out/commit-msg.txt` に書く）。
   commit の前に、作業ツリーと `.git` に git のフィルタ（`filter=`）の指定が無いかを見る。あれば、サンドボックスの外でコマンドが動くので commit せずに人に回す
 - 修正役のコマンドは必ずサンドボックスで動かす（`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` が強制する。念のため `sandbox.allowUnsandboxedCommands: false` も置く）。バックグラウンドの実行（`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`）と
-  サブエージェント・Monitor（`Task`・`Agent`・`Monitor`）は渡さない。修正役のコードが、サンドボックスの外で動くフックや後ろの手順と同時に動かないようにするため。
+  サブエージェント・Monitor（`Task`・`Agent`・`Monitor`）は渡さない。修正役のコードが、サンドボックスの外で動く後ろの手順と同時に動かないようにするため。
   ワークフローが修正役の書いた `.automation-out` を読む前に、シンボリックリンクが無いかを見る（あれば、または中を調べられなければ、読まずに人に回す。ハードリンクは見分けられない）
   `Read(//home/**)` のような deny は、リポジトリ（`/home/runner/work/...`）まで塞ぐので使わない
 - 拒否された道具の呼び出し（Bash はコマンドも）は実行の要約欄に出る。修正の変更が無かったときは、AI の最後の報告を Issue のコメントに引用する（どちらも secret-scan を通してから）
