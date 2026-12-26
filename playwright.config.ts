@@ -2,6 +2,29 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 3100;
 
+// 指定されたら、手元でサーバーを立てずにその URL に対して走らせる。tdd-evidence（.github/workflows/tdd-evidence.yml）が
+// 自分でビルドしたサーバーに向けて流すのに使う。空文字は未指定と同じに扱う（?? だと baseURL が "" になり、webServer も立たない）
+const externalBaseURL = process.env.E2E_BASE_URL || undefined;
+
+// WebKit（Safari の描画エンジン）でも流す。iPhone の利用者が多いので Chromium だけでは足りない
+// （WebKit で流して、動き出す前に打った駅名が消える不具合を見つけた。fare-map の PR #45）。
+// ブラウザを入れる手間と時間が増えるので、E2E_WEBKIT を付けたとき（CI の e2e-webkit ジョブ）だけ足す。
+// e2e-webkit は CI のジョブ。通常の npm run e2e は Chromium だけで走る
+const webkitProjects = process.env.E2E_WEBKIT
+  ? [
+      {
+        name: "webkit",
+        use: { ...devices["Desktop Safari"] },
+        testIgnore: "**/mobile.spec.ts",
+      },
+      {
+        name: "mobile-safari",
+        use: { ...devices["iPhone 15"] },
+        testMatch: ["**/mobile.spec.ts", "**/a11y.spec.ts"],
+      },
+    ]
+  : [];
+
 // E2E は本番ビルドに対して走らせる。maplibre のワーカー解決は dev と本番で
 // 挙動が違い（Turbopack のチャンク URL が変わる）、検出したいのは本番側の
 // 404 なので、dev サーバーでは意味がない。
@@ -12,7 +35,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: {
-    baseURL: `http://127.0.0.1:${PORT}`,
+    baseURL: externalBaseURL ?? `http://127.0.0.1:${PORT}`,
     trace: "on-first-retry",
   },
   // ボトムシート(md:hidden)はデスクトップ幅では描画されるが見えないので、
@@ -27,17 +50,20 @@ export default defineConfig({
     {
       name: "mobile-chrome",
       use: { ...devices["Pixel 7"] },
-      testMatch: "**/mobile.spec.ts",
+      testMatch: ["**/mobile.spec.ts", "**/a11y.spec.ts"],
     },
+    ...webkitProjects,
   ],
-  webServer: {
-    command: `npm run build && npx next start -p ${PORT}`,
-    // E2E は全テストが同じ IP からサーバーを叩くので、既定のレート制限
-    // (app/api/meeting/config.ts)に当たって落ちる。制限そのものは
-    // lib/server/__tests__ で検証しているため、ここでは緩めておく。
-    env: { RATE_LIMIT_CAPACITY: "1000" },
-    url: `http://127.0.0.1:${PORT}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
-  },
+  webServer: externalBaseURL
+    ? undefined
+    : {
+        command: `npm run build && npx next start -p ${PORT}`,
+        // E2E は全テストが同じ IP からサーバーを叩くので、既定のレート制限
+        // (app/api/meeting/config.ts)に当たって落ちる。制限そのものは
+        // lib/server/__tests__ で検証しているため、ここでは緩めておく。
+        env: { RATE_LIMIT_CAPACITY: "1000" },
+        url: `http://127.0.0.1:${PORT}`,
+        reuseExistingServer: !process.env.CI,
+        timeout: 180_000,
+      },
 });
