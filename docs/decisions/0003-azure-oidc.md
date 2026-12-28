@@ -24,10 +24,10 @@ meeting-station はまだ鍵を登録しておらず、一度もデプロイし�
 ## 結果
 
 - `AZURE_CREDENTIALS` は使わない。`AZURE_CLIENT_ID`・`AZURE_TENANT_ID`・`AZURE_SUBSCRIPTION_ID`（鍵ではなく ID）を environment `production` に置く
-- 最初に [azure-oidc.md](../azure-oidc.md) の手順が要る。済むまでデプロイは通らない（変える前から通っていない）
+- 最初に [azure-oidc.md](../azure-oidc.md) の手順が要る。merge の前に済ませる。済むまでデプロイは通らない（変える前から通っていない）
 - fare-map は鍵のまま。meeting-station で通ることを確かめてから、変えるかを別に決める
-- Docker Hub のトークンは残る（鍵なしで入る方法は有料の Team・Business だけ）
-- main に merge できる人は、ワークフローを書き換えて Azure に入れる。守りは main の ruleset（PR と承認）だが、meeting-station にはまだ無い（`docs/automation.md` の項目4）
+- Docker Hub のトークンは残る（鍵なしで入る方法は Team・Business などの組織向けで、個人アカウントでは使えない）
+- main に push・merge できる人は、ワークフローを書き換えて Azure に入れる。自動化の App はワークフローを書き換えられないが、アプリのコードを main に入れれば正規のデプロイに乗る。守りは main の ruleset（PR と承認）だが、meeting-station にはまだ無い（`docs/automation.md` の項目4）。自動修正を有効にする前に必ず作る
 
 ### AI の判断（所有者が選んでいないもの）
 
@@ -35,4 +35,4 @@ meeting-station はまだ鍵を登録しておらず、一度もデプロイし�
   ブランチで絞ると、将来そのジョブに `id-token: write` が付いたときに Azure へ入れてしまう。
   `id-token: write` と environment が deploy ジョブにしか無いことは `workflows.test.ts` が見る
 - Azure 側の ID は、アプリ登録ではなくユーザー割り当てマネージド ID にした。パスワードを持てず、リソースグループを消せば一緒に消える
-- ロールは Contributor ではなく、コンテナー アプリだけを扱う Container Apps Contributor にした
+- ロールは Contributor ではなく、コンテナー アプリだけを扱う Container Apps Contributor にした。これで更新が通るかは、最初のデプロイで確かめる

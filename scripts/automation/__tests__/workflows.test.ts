@@ -406,6 +406,15 @@ describe("デプロイは保存した鍵なしで Azure に入る（OIDC）", ()
     }
   });
 
+  it("deploy.yml は main への push と手動でだけ動く", () => {
+    const on = topLevelBlock(deploy, "on");
+    expect(on.match(/^ {2}[\w-]+(?=:)/gm)?.map((k) => k.trim())).toEqual([
+      "push",
+      "workflow_dispatch",
+    ]);
+    expect(on).toMatch(/^ {4}branches: \[main\]$/m);
+  });
+
   it("azure/login に ID を3つ渡す", () => {
     const login = stepsOf(jobBlock(deploy, "deploy")).filter((s) =>
       s.includes("uses: azure/login@"),
@@ -433,7 +442,7 @@ describe("デプロイは保存した鍵なしで Azure に入る（OIDC）", ()
   });
 
   // main で動くほかのジョブ（毎晩の自動修正など）が Azure に入れないようにする
-  it("id-token の書き込みと environment production は、deploy.yml の deploy ジョブにだけある", () => {
+  it("id-token と environment の指定は、deploy.yml の deploy ジョブにだけある", () => {
     const elsewhere = readdirSync(dir).map((name) => {
       const text = withoutComments(read(name));
       return {
@@ -448,7 +457,7 @@ describe("デプロイは保存した鍵なしで Azure に入る（OIDC）", ()
     for (const { name, text } of elsewhere) {
       expect(text, name).not.toMatch(/id-token["']?\s*:/);
       expect(text, name).not.toContain("write-all");
-      expect(text, name).not.toMatch(/^\s*["']?environment["']?\s*:/m);
+      expect(text, name).not.toMatch(/(?:^|[{,])\s*["']?environment["']?\s*:/m);
     }
   });
 });
