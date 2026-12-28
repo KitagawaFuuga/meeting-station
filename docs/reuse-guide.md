@@ -82,7 +82,7 @@ Claude のメモ（`~/.claude/projects/<プロジェクト>/memory/`）はプロ
    - 「クイックスタート イメージを使用する」にチェック（まだ自分のイメージが無いので仮置き）。**レジストリは作らない**。
    - CPU とメモリは実測で決める（fare-map は 0.5 vCPU / 1Gi。0.5Gi では予算1万円の検索を重ねると約640MBで足りなかった）。
 10. 作成後に直す: **ターゲット ポート**（クイックスタートで作ると 80 になる。Next の standalone は 3000）、**スケール**（最小0・最大1）。
-11. GitHub の Secrets に3つ登録する: `DOCKERHUB_USERNAME`・`DOCKERHUB_TOKEN`・`AZURE_CREDENTIALS`。`AZURE_CREDENTIALS` は PowerShell 5.1 だと壊れやすい（4章の手順を使う）。
+11. GitHub の Secrets に `DOCKERHUB_USERNAME`・`DOCKERHUB_TOKEN` を登録する。Azure には鍵を置かず OIDC で入る（[azure-oidc.md](azure-oidc.md) の手順を、main に Merge する前に1回だけ行う）。
 12. main に Merge → デプロイが走る → ポータルの「アプリケーション URL」で確認。
 13. Azure の予算アラート（月 500円など）、コストの異常アラート、サービス正常性アラートを設定する（どれも無料）。
 
@@ -91,14 +91,7 @@ Claude のメモ（`~/.claude/projects/<プロジェクト>/memory/`）はプロ
 ## 4. ハマりどころ
 
 ### Windows・PowerShell
-- **`AZURE_CREDENTIALS` の登録**: Windows PowerShell 5.1 でパイプ（`|`）で `gh` に渡すと JSON として読めず、`--body $json` で渡すと中の `"` が落ちる。症状は azure/login の「Not all values are present」「Expected property name … at position 5」。通った形:
-  ```powershell
-  $sub = az account show --query id -o tsv
-  $creds = az ad sp create-for-rbac --name <名前> --role contributor --scopes "/subscriptions/$sub/resourceGroups/<RG>" --json-auth | Out-String | ConvertFrom-Json
-  $creds | Select-Object clientId, tenantId, subscriptionId   # 3つに値が出れば正常
-  gh secret set AZURE_CREDENTIALS --repo <owner>/<repo> --body (($creds | ConvertTo-Json -Compress) -replace '"', '\"')
-  Remove-Variable creds
-  ```
+- **Azure の OIDC で「No matching federated identity record found」**: 登録した直後は反映待ちでも出るので、まず数分待ってやり直す。続くなら subject 違い。Azure に登録した subject と GitHub が出す subject が1文字でも違うと落ちる（大文字と小文字も区別する）。2026-07-15 より後に作った・改名した・移したリポジトリは、subject に所有者とリポジトリの ID が入る（`repo:<owner>@<ID>/<repo>@<ID>:…`）。手で書かず、GitHub の API が返す値を使う（[azure-oidc.md](azure-oidc.md)）。
 - **cmd と PowerShell の取り違え**: `$sub = …` が「内部コマンドまたは外部コマンド…」と言われたら cmd で開いている。`powershell` と打って切り替える。
 - **Python のヒアドキュメントで TS を編集しない**: `\u0000` が生の NUL バイトになって混入した。
 - **バックグラウンドで起動した `npx next start` は止めても本体が残る**: E2E が古いビルドを再利用する。ポートが空いたか確かめる。

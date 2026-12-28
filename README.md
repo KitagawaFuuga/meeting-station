@@ -77,11 +77,12 @@ curl "http://localhost:3000/api/reachable?from=<上で得た駅 id>&budget=500"
 
 ## デプロイ（初回の手動セットアップ）
 
-1. GitHub リポジトリの Secrets に `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` / `AZURE_CREDENTIALS` を設定
+1. GitHub リポジトリの Secrets に `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` を設定
 2. Azure: `az group create -n meeting-station-rg -l japaneast`
 3. `az containerapp env create` / `az containerapp create --name meeting-station --min-replicas 0 --memory 1Gi --target-port 3000 --ingress external`
-4. 以後は `main` への push で `.github/workflows/deploy.yml` が自動デプロイする
-5. （任意）レート制限とキャッシュの既定値は `.env.example` 参照。既定のままで動く。
+4. Azure に鍵なしで入る設定（OIDC）を1回だけ行う。手順は [docs/azure-oidc.md](docs/azure-oidc.md)
+5. 以後は `main` への push で `.github/workflows/deploy.yml` が自動デプロイする
+6. （任意）レート制限とキャッシュの既定値は `.env.example` 参照。既定のままで動く。
 
 `--min-replicas 0` は課金を抑えるが、レプリカが増えるとレート制限と結果キャッシュは
 レプリカごとに独立する（どちらもプロセス内のメモリに載る）。`--max-replicas` を絞るか、

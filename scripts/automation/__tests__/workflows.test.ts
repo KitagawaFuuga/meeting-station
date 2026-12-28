@@ -394,3 +394,70 @@ describe("自動修正の流れ", () => {
     expect(fix).toMatch(/^3\. .*`data\/`.*`public\/`/m);
   });
 });
+
+describe("デプロイは保存した鍵なしで Azure に入る（OIDC）", () => {
+  const deploy = withoutComments(read("deploy.yml"));
+
+  it("どのワークフローも AZURE_CREDENTIALS と azure/login の creds を使わない", () => {
+    for (const name of readdirSync(dir)) {
+      const text = withoutComments(read(name));
+      expect(text, name).not.toContain("AZURE_CREDENTIALS");
+      expect(text, name).not.toMatch(/^\s*creds:/m);
+    }
+  });
+
+  it("deploy.yml は main への push と手動でだけ動く", () => {
+    const on = topLevelBlock(deploy, "on");
+    expect(on.match(/^ {2}[\w-]+(?=:)/gm)?.map((k) => k.trim())).toEqual([
+      "push",
+      "workflow_dispatch",
+    ]);
+    expect(on).toMatch(/^ {4}branches: \[main\]$/m);
+  });
+
+  it("azure/login に ID を3つ渡す", () => {
+    const login = stepsOf(jobBlock(deploy, "deploy")).filter((s) =>
+      s.includes("uses: azure/login@"),
+    );
+    expect(login).toHaveLength(1);
+    expect(login[0]).toContain("client-id: ${{ secrets.AZURE_CLIENT_ID }}");
+    expect(login[0]).toContain("tenant-id: ${{ secrets.AZURE_TENANT_ID }}");
+    expect(login[0]).toContain(
+      "subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}",
+    );
+  });
+
+  // Azure 側は「environment が production のジョブ」だけを信用する。外すとログインできない
+  it("deploy ジョブは environment production で動き、id-token: write と contents: read だけを持つ", () => {
+    const job = jobBlock(deploy, "deploy");
+    expect(job).toMatch(/^ {4}environment: production$/m);
+    const permissions = /^ {4}permissions:\n((?: {6}.*\n)+)/m.exec(job)?.[1];
+    expect(
+      permissions
+        ?.trim()
+        .split("\n")
+        .map((l) => l.trim().replace(/\s+#.*$/, ""))
+        .sort(),
+    ).toEqual(["contents: read", "id-token: write"]);
+  });
+
+  // main で動くほかのジョブ（毎晩の自動修正など）が Azure に入れないようにする
+  it("id-token と environment の指定は、deploy.yml の deploy ジョブにだけある", () => {
+    const elsewhere = readdirSync(dir).map((name) => {
+      const text = withoutComments(read(name));
+      return {
+        name,
+        text:
+          name === "deploy.yml"
+            ? text.replace(jobBlock(text, "deploy"), "")
+            : text,
+      };
+    });
+    expect(elsewhere.length).toBeGreaterThan(1);
+    for (const { name, text } of elsewhere) {
+      expect(text, name).not.toMatch(/id-token["']?\s*:/);
+      expect(text, name).not.toContain("write-all");
+      expect(text, name).not.toMatch(/(?:^|[{,])\s*["']?environment["']?\s*:/m);
+    }
+  });
+});
