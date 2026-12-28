@@ -37,3 +37,4 @@
 
 - [0001: fare-map の自動化を meeting-station に写す](0001-automation-from-fare-map.md)
 - [0002: 自動修正の TDD は、CI の中の Probity をやめて、あとから「赤→緑」で確かめる](0002-tdd-evidence-instead-of-probity-in-ci.md)
+- [0003: Azure へのログインを、保存した鍵から OIDC に変える](0003-azure-oidc.md)
