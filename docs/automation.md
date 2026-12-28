@@ -24,7 +24,7 @@ fare-map の自動化を写したもの。決定の経緯は [0001](decisions/00
    gh variable set AUTOMATION_MODEL -R KitagawaFuuga/meeting-station
    ```
    `AUTOMATION_APP_SLUG` は App の slug（App の URL の名前）。`AUTOMATION_MODEL` は任意（未設定なら `opus`。手作業に響くなら `sonnet`）。
-4. main に ruleset を作り、merge に承認1件を要るようにする（branch protection ではなく ruleset。項目9で `tdd-evidence` を足すのも同じ ruleset）。App は承認も bypass もできない。
+4. （2026-12-28 に済み）main に ruleset を作り、merge に承認1件を要るようにする（branch protection ではなく ruleset。項目9で `tdd-evidence` を足すのも同じ ruleset）。App は承認も bypass もできない。
    必須チェックには CI の `test`・`e2e`・`e2e-webkit`・`lighthouse` を入れる（`scripts/automation/repo.config.ts` の `expectedChecks` と同じ）。
 5. ラベルを作る: `node --no-warnings scripts/automation/setup-labels.ts`
 6. 有効化は変数で行い、deps → patrol → fix の順に1つずつ。各段で Actions の画面から手動で1回流し、結果を確かめてから次へ進む。

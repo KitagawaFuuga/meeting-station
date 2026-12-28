@@ -27,7 +27,7 @@ meeting-station はまだ鍵を登録しておらず、一度もデプロイし�
 - 最初に [azure-oidc.md](../azure-oidc.md) の手順が要る。merge の前に済ませる。済むまでデプロイは通らない（変える前から通っていない）
 - fare-map は鍵のまま。meeting-station で通ることを確かめてから、変えるかを別に決める
 - Docker Hub のトークンは残る（鍵なしで入る方法は Team・Business などの組織向けで、個人アカウントでは使えない）
-- main に push・merge できる人は、ワークフローを書き換えて Azure に入れる。自動化の App はワークフローを書き換えられないが、アプリのコードを main に入れれば正規のデプロイに乗る。守りは main の ruleset（PR と承認）だが、meeting-station にはまだ無い（`docs/automation.md` の項目4）。自動修正を有効にする前に必ず作る
+- main に push・merge できる人は、ワークフローを書き換えて Azure に入れる。自動化の App はワークフローを書き換えられないが、アプリのコードを main に入れれば正規のデプロイに乗る。守りは main の ruleset（PR と承認）（2026-12-28 に作成。`docs/automation.md` の項目4）
 
 ### AI の判断（所有者が選んでいないもの）
 
