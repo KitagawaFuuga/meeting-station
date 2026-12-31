@@ -39,6 +39,7 @@ export const securityHeaders: SecurityHeader[] = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // 強い権限はどれも使っていないので閉じる（現在地ボタンは外したので geolocation も）。
   {

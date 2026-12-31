@@ -33,6 +33,10 @@ describe("securityHeaders", () => {
     expect(header("X-Content-Type-Options")).toBe("nosniff");
   });
 
+  it("ほかのサイトから開かれたとき、ウィンドウを切り離す", () => {
+    expect(header("Cross-Origin-Opener-Policy")).toBe("same-origin");
+  });
+
   it("外部サイトへ完全な URL を漏らさない Referrer-Policy になっている", () => {
     expect(header("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
   });
